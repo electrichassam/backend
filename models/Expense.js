@@ -5,15 +5,6 @@ const ExpenseSchema = new mongoose.Schema(
     title: { type: String, required: true, trim: true },
     category: {
       type: String,
-      enum: [
-        "Rent",
-        "Electricity Bill",
-        "Staff Salary",
-        "Transportation",
-        "Repairing Equipment",
-        "Packaging",
-        "Miscellaneous",
-      ],
       required: true,
       default: "Miscellaneous",
     },
