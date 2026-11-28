@@ -1,0 +1,43 @@
+const express = require("express");
+const router = express.Router();
+const Warranty = require("../models/Warranty");
+const authMiddleware = require("../middleware/auth");
+
+// GET /api/warranties
+router.get("/", async (req, res) => {
+  try {
+    const { search } = req.query;
+    const query = {};
+    if (search) {
+      query.$or = [
+        { warrantyNumber: { $regex: search, $options: "i" } },
+        { invoiceNumber: { $regex: search, $options: "i" } },
+        { customerName: { $regex: search, $options: "i" } },
+      ];
+    }
+    const warranties = await Warranty.find(query).sort({ createdAt: -1 });
+    return res.json({ success: true, warranties });
+  } catch (error) {
+    return res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// POST /api/warranties (claim)
+router.post("/", authMiddleware, async (req, res) => {
+  try {
+    const { warrantyId, reason, resolution } = req.body;
+    const warranty = await Warranty.findById(warrantyId);
+    if (!warranty) return res.status(404).json({ success: false, error: "Warranty not found" });
+
+    warranty.claims.push({ claimDate: new Date(), reason, resolution });
+    warranty.status = "Claimed";
+    await warranty.save();
+
+    return res.json({ success: true, warranty });
+  } catch (error) {
+    return res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+module.exports = router;
+
