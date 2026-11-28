@@ -6,13 +6,15 @@ const authMiddleware = require("../middleware/auth");
 // GET /api/expenses
 router.get("/", async (req, res) => {
   try {
-    const { category, search, startDate, endDate } = req.query;
+    const { category, search, startDate, endDate, type } = req.query;
     const query = {};
 
+    if (type && type !== "All") query.type = type;
     if (category && category !== "All") query.category = category;
     if (search) {
       query.$or = [
         { title: { $regex: search, $options: "i" } },
+        { supplierName: { $regex: search, $options: "i" } },
         { notes: { $regex: search, $options: "i" } },
         { category: { $regex: search, $options: "i" } },
       ];
@@ -29,7 +31,8 @@ router.get("/", async (req, res) => {
 
     const expenses = await Expense.find(query).sort({ date: -1 });
     const totalAmount = expenses.reduce((sum, e) => sum + (e.amount || 0), 0);
-    return res.json({ success: true, expenses, totalAmount });
+    const totalDue = expenses.reduce((sum, e) => sum + (e.dueAmount || 0), 0);
+    return res.json({ success: true, expenses, totalAmount, totalDue });
   } catch (error) {
     return res.status(500).json({ success: false, error: error.message });
   }
@@ -38,12 +41,31 @@ router.get("/", async (req, res) => {
 // POST /api/expenses
 router.post("/", authMiddleware, async (req, res) => {
   try {
-    const { title, category, amount, paymentMethod = "Cash", notes, date } = req.body;
+    const {
+      title,
+      type = "EXPENSE",
+      supplierName = "",
+      totalBill,
+      paidAmount,
+      dueAmount,
+      category,
+      amount,
+      paymentMethod = "Cash",
+      notes,
+      date,
+    } = req.body;
+
     if (!title || !category || amount === undefined) {
       return res.status(400).json({ success: false, error: "Title, category and amount required" });
     }
+
     const expense = await Expense.create({
       title,
+      type,
+      supplierName,
+      totalBill: totalBill !== undefined ? Number(totalBill) : Number(amount),
+      paidAmount: paidAmount !== undefined ? Number(paidAmount) : Number(amount),
+      dueAmount: dueAmount !== undefined ? Number(dueAmount) : 0,
       category,
       amount: Number(amount),
       paymentMethod,
