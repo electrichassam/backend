@@ -59,21 +59,60 @@ router.post("/", authMiddleware, async (req, res) => {
       return res.status(400).json({ success: false, error: "Title, category and amount required" });
     }
 
+    const initialPaid = paidAmount !== undefined ? Number(paidAmount) : Number(amount);
+    const expenseDate = date ? new Date(date) : new Date();
+    const initialHistory = initialPaid > 0
+      ? [{ amount: initialPaid, date: expenseDate, paymentMethod, notes: notes || "Initial payment" }]
+      : [];
+
     const expense = await Expense.create({
       title,
       type,
       supplierName,
       totalBill: totalBill !== undefined ? Number(totalBill) : Number(amount),
-      paidAmount: paidAmount !== undefined ? Number(paidAmount) : Number(amount),
+      paidAmount: initialPaid,
       dueAmount: dueAmount !== undefined ? Number(dueAmount) : 0,
       category,
       amount: Number(amount),
       paymentMethod,
       notes,
-      date: date ? new Date(date) : new Date(),
+      date: expenseDate,
       recordedBy: req.user?.name || "Admin",
+      paymentHistory: initialHistory,
     });
     return res.status(201).json({ success: true, expense });
+  } catch (error) {
+    return res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// POST /api/expenses/:id/payments (Add Installment / Payment to Supplier Khata)
+router.post("/:id/payments", authMiddleware, async (req, res) => {
+  try {
+    const { amount, date, paymentMethod = "Cash", notes = "" } = req.body;
+    const payAmt = Number(amount);
+    if (!payAmt || payAmt <= 0) {
+      return res.status(400).json({ success: false, error: "Valid payment amount is required" });
+    }
+
+    const expense = await Expense.findById(req.params.id);
+    if (!expense) return res.status(404).json({ success: false, error: "Record not found" });
+
+    expense.paymentHistory = expense.paymentHistory || [];
+    expense.paymentHistory.push({
+      amount: payAmt,
+      date: date ? new Date(date) : new Date(),
+      paymentMethod,
+      notes,
+    });
+
+    expense.paidAmount = (expense.paidAmount || 0) + payAmt;
+    expense.amount = expense.paidAmount;
+    const total = expense.totalBill || expense.paidAmount;
+    expense.dueAmount = Math.max(0, total - expense.paidAmount);
+
+    await expense.save();
+    return res.json({ success: true, expense });
   } catch (error) {
     return res.status(500).json({ success: false, error: error.message });
   }

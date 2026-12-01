@@ -22,6 +22,14 @@ const ExpenseSchema = new mongoose.Schema(
     paymentMethod: { type: String, default: "Cash" },
     notes: { type: String, trim: true },
     recordedBy: { type: String, default: "Admin" },
+    paymentHistory: [
+      {
+        amount: { type: Number, required: true, min: 0 },
+        date: { type: Date, default: Date.now },
+        paymentMethod: { type: String, default: "Cash" },
+        notes: { type: String, trim: true },
+      },
+    ],
   },
   { timestamps: true }
 );
