@@ -79,6 +79,32 @@ router.post("/", authMiddleware, async (req, res) => {
   }
 });
 
+// PUT /api/expenses/:id (Edit Expense)
+router.put("/:id", authMiddleware, async (req, res) => {
+  try {
+    const { title, type, supplierName, totalBill, paidAmount, dueAmount, category, amount, paymentMethod, notes, date } = req.body;
+    const expense = await Expense.findById(req.params.id);
+    if (!expense) return res.status(404).json({ success: false, error: "Expense not found" });
+
+    if (title !== undefined) expense.title = title;
+    if (type !== undefined) expense.type = type;
+    if (supplierName !== undefined) expense.supplierName = supplierName;
+    if (totalBill !== undefined) expense.totalBill = Number(totalBill);
+    if (paidAmount !== undefined) expense.paidAmount = Number(paidAmount);
+    if (dueAmount !== undefined) expense.dueAmount = Number(dueAmount);
+    if (category !== undefined) expense.category = category;
+    if (amount !== undefined) expense.amount = Number(amount);
+    if (paymentMethod !== undefined) expense.paymentMethod = paymentMethod;
+    if (notes !== undefined) expense.notes = notes;
+    if (date !== undefined) expense.date = new Date(date);
+
+    await expense.save();
+    return res.json({ success: true, expense });
+  } catch (error) {
+    return res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 // DELETE /api/expenses/:id
 router.delete("/:id", authMiddleware, async (req, res) => {
   try {

@@ -74,7 +74,8 @@ router.get("/movements", async (req, res) => {
 // POST /api/inventory/adjustments
 router.post("/adjustments", authMiddleware, async (req, res) => {
   try {
-    const { productId, type, quantity, reason } = req.body;
+    const { productId, type, adjustmentType, quantity, reason } = req.body;
+    const finalType = type || adjustmentType || "ADJUSTMENT_DAMAGE";
     const qty = Number(quantity);
     if (!productId || isNaN(qty) || qty === 0) {
       return res.status(400).json({ success: false, error: "Product and non-zero quantity required" });
@@ -87,7 +88,7 @@ router.post("/adjustments", authMiddleware, async (req, res) => {
     let delta = 0;
     let newStock = previousStock;
 
-    if (type === "ADJUSTMENT_ADD") {
+    if (finalType === "ADJUSTMENT_ADD") {
       delta = Math.abs(qty);
       newStock = previousStock + delta;
     } else {
@@ -102,7 +103,7 @@ router.post("/adjustments", authMiddleware, async (req, res) => {
       productId: product._id,
       productName: product.name,
       sku: product.sku,
-      type,
+      type: finalType,
       quantity: delta,
       previousStock,
       newStock,
@@ -111,6 +112,33 @@ router.post("/adjustments", authMiddleware, async (req, res) => {
     });
 
     return res.json({ success: true, product, movement });
+  } catch (error) {
+    return res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// DELETE /api/inventory/movements/:id
+router.delete("/movements/:id", authMiddleware, async (req, res) => {
+  try {
+    const movement = await StockMovement.findByIdAndDelete(req.params.id);
+    if (!movement) return res.status(404).json({ success: false, error: "Movement record not found" });
+    return res.json({ success: true, message: "Movement record deleted" });
+  } catch (error) {
+    return res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// PUT /api/inventory/movements/:id
+router.put("/movements/:id", authMiddleware, async (req, res) => {
+  try {
+    const { notes } = req.body;
+    const movement = await StockMovement.findByIdAndUpdate(
+      req.params.id,
+      { notes },
+      { new: true }
+    );
+    if (!movement) return res.status(404).json({ success: false, error: "Movement not found" });
+    return res.json({ success: true, movement });
   } catch (error) {
     return res.status(500).json({ success: false, error: error.message });
   }

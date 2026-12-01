@@ -207,5 +207,29 @@ router.get("/repairing", async (req, res) => {
   }
 });
 
+// DELETE /api/reports/record
+router.delete("/record", async (req, res) => {
+  try {
+    const { type, id } = req.body;
+    if (!type || !id) return res.status(400).json({ success: false, error: "Type and ID required" });
+
+    if (type === "sales") {
+      await Sale.findByIdAndDelete(id);
+    } else if (type === "purchases") {
+      await Purchase.findByIdAndDelete(id);
+    } else if (type === "expenses") {
+      await Expense.findByIdAndDelete(id);
+    } else if (type === "repairs") {
+      await RepairJob.findByIdAndDelete(id);
+    } else {
+      return res.status(400).json({ success: false, error: "Invalid record type" });
+    }
+
+    return res.json({ success: true, message: "Record deleted from system" });
+  } catch (error) {
+    return res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 module.exports = router;
 

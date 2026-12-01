@@ -99,7 +99,29 @@ router.post("/", authMiddleware, async (req, res) => {
 // PUT /api/products/:id
 router.put("/:id", authMiddleware, async (req, res) => {
   try {
+    const existing = await Product.findById(req.params.id);
+    if (!existing) return res.status(404).json({ success: false, error: "Product not found" });
+
+    const prevStock = existing.currentStock;
+    const newStock = req.body.currentStock !== undefined ? Number(req.body.currentStock) : prevStock;
+
     const updated = await Product.findByIdAndUpdate(req.params.id, req.body, { new: true });
+
+    if (req.body.currentStock !== undefined && newStock !== prevStock) {
+      const diff = newStock - prevStock;
+      await StockMovement.create({
+        productId: updated._id,
+        productName: updated.name,
+        sku: updated.sku,
+        type: diff > 0 ? "ADJUSTMENT_ADD" : "ADJUSTMENT_DAMAGE",
+        quantity: Math.abs(diff),
+        previousStock: prevStock,
+        newStock: newStock,
+        referenceNumber: `STOCK-EDIT-${Date.now().toString().slice(-4)}`,
+        notes: req.body.stockEditReason || "Stock quantity modified during product update",
+      });
+    }
+
     return res.json({ success: true, product: updated });
   } catch (error) {
     return res.status(500).json({ success: false, error: error.message });

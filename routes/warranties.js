@@ -22,6 +22,50 @@ router.get("/", async (req, res) => {
   }
 });
 
+// POST /api/warranties/create (Manual Add Warranty)
+router.post("/create", authMiddleware, async (req, res) => {
+  try {
+    const { productName, customerName, customerPhone, duration, serialNumber, invoiceNumber, notes } = req.body;
+    if (!productName || !customerName) {
+      return res.status(400).json({ success: false, error: "Product name and customer name required" });
+    }
+
+    const durationYears = parseInt(duration) || 1;
+    const expiry = new Date();
+    expiry.setFullYear(expiry.getFullYear() + durationYears);
+
+    const count = await Warranty.countDocuments();
+    const warrantyNumber = `WAR-${Date.now().toString().slice(-6)}-${(count + 1).toString().padStart(3, "0")}`;
+
+    const warranty = await Warranty.create({
+      warrantyNumber,
+      invoiceNumber: invoiceNumber || `MANUAL-${Date.now().toString().slice(-4)}`,
+      productId: "000000000000000000000000",
+      productName,
+      customerName,
+      customerPhone: customerPhone || "",
+      duration: duration || "1 Year",
+      expiryDate: expiry,
+      serialNumber: serialNumber || "",
+      status: "Active",
+    });
+
+    return res.status(201).json({ success: true, warranty });
+  } catch (error) {
+    return res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// DELETE /api/warranties/:id
+router.delete("/:id", authMiddleware, async (req, res) => {
+  try {
+    await Warranty.findByIdAndDelete(req.params.id);
+    return res.json({ success: true, message: "Warranty record deleted" });
+  } catch (error) {
+    return res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 // POST /api/warranties (claim)
 router.post("/", authMiddleware, async (req, res) => {
   try {

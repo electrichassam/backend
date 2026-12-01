@@ -411,5 +411,58 @@ router.post("/:id/returns", authMiddleware, async (req, res) => {
   }
 });
 
+// PUT /api/sales/:id (Edit Sale Order)
+router.put("/:id", authMiddleware, async (req, res) => {
+  try {
+    const { customerName, customerPhone, paymentMethod, notes, status, paidAmount } = req.body;
+    const sale = await Sale.findById(req.params.id);
+    if (!sale) return res.status(404).json({ success: false, error: "Sale not found" });
+
+    if (customerName !== undefined) sale.customerName = customerName;
+    if (customerPhone !== undefined) sale.customerPhone = customerPhone;
+    if (paymentMethod !== undefined) sale.paymentMethod = paymentMethod;
+    if (notes !== undefined) sale.notes = notes;
+    if (status !== undefined) sale.status = status;
+    if (paidAmount !== undefined) {
+      sale.paidAmount = Number(paidAmount);
+      sale.remainingBalance = Math.max(0, sale.grandTotal - Number(paidAmount));
+      if (sale.remainingBalance === 0) sale.status = "Completed";
+    }
+
+    await sale.save();
+    return res.json({ success: true, sale });
+  } catch (error) {
+    return res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// DELETE /api/sales/:id (Delete Sale Order & optionally restore inventory)
+router.delete("/:id", authMiddleware, async (req, res) => {
+  try {
+    const sale = await Sale.findById(req.params.id);
+    if (!sale) return res.status(404).json({ success: false, error: "Sale not found" });
+
+    // Restore stock if sale was not cancelled or refunded already
+    if (sale.status !== "Cancelled" && sale.status !== "Refunded") {
+      for (const item of sale.items) {
+        if (item.productId) {
+          await Product.findByIdAndUpdate(item.productId, {
+            $inc: { currentStock: item.baseQuantity || item.quantity },
+          });
+        }
+      }
+    }
+
+    // Remove associated payments, warranties
+    await Payment.deleteMany({ saleId: sale._id });
+    await Warranty.deleteMany({ saleId: sale._id });
+    await Sale.findByIdAndDelete(sale._id);
+
+    return res.json({ success: true, message: "Sale deleted and inventory restored" });
+  } catch (error) {
+    return res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 module.exports = router;
 
