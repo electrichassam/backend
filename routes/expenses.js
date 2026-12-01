@@ -99,6 +99,14 @@ router.post("/:id/payments", authMiddleware, async (req, res) => {
     if (!expense) return res.status(404).json({ success: false, error: "Record not found" });
 
     expense.paymentHistory = expense.paymentHistory || [];
+    if (expense.paymentHistory.length === 0 && (expense.paidAmount || 0) > 0) {
+      expense.paymentHistory.push({
+        amount: expense.paidAmount,
+        date: expense.date || expense.createdAt || new Date(),
+        paymentMethod: expense.paymentMethod || "Cash",
+        notes: "Initial payment",
+      });
+    }
     expense.paymentHistory.push({
       amount: payAmt,
       date: date ? new Date(date) : new Date(),
