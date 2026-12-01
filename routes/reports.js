@@ -213,13 +213,17 @@ router.delete("/record", async (req, res) => {
     const { type, id } = req.body;
     if (!type || !id) return res.status(400).json({ success: false, error: "Type and ID required" });
 
-    if (type === "sales") {
+    // Accept both singular ("sale") and plural ("sales") record types.
+    const rawType = String(type).toLowerCase();
+    const recordType = rawType.endsWith("s") ? rawType : `${rawType}s`;
+
+    if (recordType === "sales") {
       await Sale.findByIdAndDelete(id);
-    } else if (type === "purchases") {
+    } else if (recordType === "purchases") {
       await Purchase.findByIdAndDelete(id);
-    } else if (type === "expenses") {
+    } else if (recordType === "expenses") {
       await Expense.findByIdAndDelete(id);
-    } else if (type === "repairs") {
+    } else if (recordType === "repairs") {
       await RepairJob.findByIdAndDelete(id);
     } else {
       return res.status(400).json({ success: false, error: "Invalid record type" });

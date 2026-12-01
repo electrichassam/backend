@@ -422,11 +422,16 @@ router.put("/:id", authMiddleware, async (req, res) => {
     if (customerPhone !== undefined) sale.customerPhone = customerPhone;
     if (paymentMethod !== undefined) sale.paymentMethod = paymentMethod;
     if (notes !== undefined) sale.notes = notes;
-    if (status !== undefined) sale.status = status;
     if (paidAmount !== undefined) {
       sale.paidAmount = Number(paidAmount);
       sale.remainingBalance = Math.max(0, sale.grandTotal - Number(paidAmount));
-      if (sale.remainingBalance === 0) sale.status = "Completed";
+    }
+    // An explicit status selected by the user must always win over the
+    // auto-complete rule below (otherwise a status-only edit gets reset).
+    if (status !== undefined) {
+      sale.status = status;
+    } else if (paidAmount !== undefined && sale.remainingBalance === 0) {
+      sale.status = "Completed";
     }
 
     await sale.save();

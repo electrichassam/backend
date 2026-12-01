@@ -13,6 +13,9 @@ router.get("/", async (req, res) => {
         { warrantyNumber: { $regex: search, $options: "i" } },
         { invoiceNumber: { $regex: search, $options: "i" } },
         { customerName: { $regex: search, $options: "i" } },
+        { customerPhone: { $regex: search, $options: "i" } },
+        { serialNumber: { $regex: search, $options: "i" } },
+        { productName: { $regex: search, $options: "i" } },
       ];
     }
     const warranties = await Warranty.find(query).sort({ createdAt: -1 });
